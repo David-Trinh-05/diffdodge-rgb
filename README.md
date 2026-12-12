@@ -1,5 +1,7 @@
 # DiffDodge-RGB
 
+[![Tests](https://github.com/David-Trinh-05/diffdodge-rgb/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Trinh-05/diffdodge-rgb/actions/workflows/ci.yml)
+
 Learning a high-speed (3 m/s) obstacle-avoidance policy for a quadrotor from **a single RGB camera**.
 
 RGB images go through **Depth Anything V2** (fine-tuned on Gazebo images) to produce a depth map. A small CNN turns the depth into an acceleration command. The network is trained in two ways for comparison:
@@ -44,7 +46,7 @@ Original videos: [`demo/demo_test2_0017.mp4`](demo/demo_test2_0017.mp4), [`demo/
 
 - Python 3.12, PyTorch (CUDA), `transformers`, `numpy`, `opencv-python`, `pytest`.
 - For SITL: PX4-Autopilot v1.15.4, Gazebo Harmonic, ROS 2 Jazzy, `ros_gz_bridge`, Micro XRCE-DDS Agent.
-- The default data path is `/home/sup/data/diffdodge` (worlds, checkpoints, DA2 weights); edit the scripts if you store data elsewhere.
+- The default data path is `/home/sup/data/diffdodge` (worlds, checkpoints, DA2 weights). Most scripts read the `DATA` environment variable; `diffdodge/noise.py` reads `DD_ERR_DIR`, and a few analysis scripts still hard-code the default path.
 
 ## Usage
 
@@ -92,3 +94,12 @@ BPTT reaches 80 % success on the simulated dev set faster than PPO (mean 2,115 s
 | Oracle (same policy) | ≈ 67–72 % |
 
 The main bottleneck of the RGB system is that monocular depth overestimates the distance to nearby obstacles; with perfect depth, the policy's ceiling is about 70 % in SITL.
+
+## Limitations
+
+- **Simulation only.** Every flight is PX4 SITL in Gazebo. There is no real-drone flight and no real camera.
+- **Absolute success is modest.** On the sealed test set the RGB system succeeds in 41.7 % of worlds against 66.7 % for the oracle. The 95 % Wilson intervals of RGB (30–54 %) and follow-the-gap (23–46 %) overlap, and the test3 table is not accompanied by a significance test.
+- **BPTT vs PPO rests on 3 seeds each.** The time-to-80 % comparison (2,115 s vs 2,863 s) is a small-sample result.
+- **The post-test3 table is approximate.** It uses dev worlds, not a sealed set, and is given as ranges. The 0.1 m depth offset was not re-validated on a sealed set.
+- **Not reproducible from this repository alone.** The fine-tuned DA2 weights, trained checkpoints and world pools are not included. You can regenerate worlds and retrain, but the numbers above come from the author's data directory.
+- **CI covers the unit tests only.** They run on CPU. SITL evaluation needs PX4, Gazebo, ROS 2 and a GPU, so it is not run in CI.
