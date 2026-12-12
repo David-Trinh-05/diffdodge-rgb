@@ -17,8 +17,17 @@ trạng thái: v, hướng đích, khoảng cách, z, 3 lệnh trước ──�
 
 ## Demo
 
-- [`demo/demo_test1_test_0003.mp4`](demo/demo_test1_test_0003.mp4)
-- [`demo/demo_test2_0017.mp4`](demo/demo_test2_0017.mp4)
+Quỹ đạo bay SITL nhìn từ trên (vật cản đậm = cao) và độ cao theo x; vòng tròn nét đứt là đích.
+
+**test2_0017** — BPTT-RGB, PPOv2-RGB, baseline B2 (follow-the-gap), B1 (trường thế):
+
+![test2_0017](demo/demo_test2_0017.gif)
+
+**test_0003** — oracle (độ sâu GT), RGB-clean, RGB-PPO v1, B1:
+
+![test_0003](demo/demo_test1_test_0003.gif)
+
+Video gốc: [`demo/demo_test2_0017.mp4`](demo/demo_test2_0017.mp4), [`demo/demo_test1_test_0003.mp4`](demo/demo_test1_test_0003.mp4).
 
 ## Cấu trúc
 
