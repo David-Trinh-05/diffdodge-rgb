@@ -39,7 +39,7 @@ Original videos: [`demo/demo_test2_0017.mp4`](demo/demo_test2_0017.mp4), [`demo/
 | `diffdodge/gz/models/` | Gazebo models: x500 with an RGB-D camera, image-capture rig |
 | `diffdodge/tests/` | Unit tests (`pytest`) |
 | `diffdodge_ros/` | ROS 2 node for PX4 offboard control, SITL evaluation runner, SITL up/down scripts |
-| `scripts/` | Evaluation runs, test-protocol locking, paired analysis (McNemar), experiment pipelines |
+| `scripts/` | Evaluation runs, test-protocol locking, paired analysis (McNemar), experiment pipelines, `make_demo_video.py` (renders the demo videos from logged SITL traces) |
 | `demo/` | SITL flight demos |
 
 ## Installation
