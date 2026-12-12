@@ -1,94 +1,94 @@
 # DiffDodge-RGB
 
-Học chính sách né vật cản tốc độ cao (3 m/s) cho quadrotor chỉ từ **một camera RGB**.
+Learning a high-speed (3 m/s) obstacle-avoidance policy for a quadrotor from **a single RGB camera**.
 
-Ảnh RGB đi qua **Depth Anything V2** (tinh chỉnh trên ảnh Gazebo) để ra bản đồ độ sâu. Một mạng CNN nhỏ biến độ sâu thành lệnh gia tốc. Mạng được huấn luyện theo hai cách để so sánh:
+RGB images go through **Depth Anything V2** (fine-tuned on Gazebo images) to produce a depth map. A small CNN turns the depth into an acceleration command. The network is trained in two ways for comparison:
 
-- **BPTT:** lan truyền ngược qua một mô phỏng vật lý khả vi tự viết (`diffdodge/sim.py`).
-- **PPO:** học tăng cường, cùng loss/reward và cùng ngân sách thời gian.
+- **BPTT:** backpropagation through a hand-written differentiable physics simulator (`diffdodge/sim.py`).
+- **PPO:** reinforcement learning with the same loss/reward and the same time budget.
 
-Chính sách được kiểm tra trong vòng kín **PX4 SITL v1.15.4 + Gazebo Harmonic + ROS 2 Jazzy**.
+The policy is evaluated in closed loop with **PX4 SITL v1.15.4 + Gazebo Harmonic + ROS 2 Jazzy**.
 
 ```
-RGB 320×240 ─► DA2 (518×700, fp16, ~35 ms) ─► lưới độ sâu 12×16 ─┐
-                                                                  ├─► Actor CNN ─► a_cmd (15 Hz) ─► PX4 offboard
-trạng thái: v, hướng đích, khoảng cách, z, 3 lệnh trước ─────────┘
+RGB 320×240 ─► DA2 (518×700, fp16, ~35 ms) ─► 12×16 depth grid ─┐
+                                                                ├─► Actor CNN ─► a_cmd (15 Hz) ─► PX4 offboard
+state: velocity, goal direction, distance, z, last 3 actions ───┘
 ```
 
 ## Demo
 
-Quỹ đạo bay SITL nhìn từ trên (vật cản đậm = cao) và độ cao theo x; vòng tròn nét đứt là đích.
+SITL flight trajectories seen from above (darker obstacles are taller) and altitude along x; the dashed circle is the goal.
 
-**test2_0017** — BPTT-RGB, PPOv2-RGB, baseline B2 (follow-the-gap), B1 (trường thế):
+**test2_0017** — BPTT-RGB, PPOv2-RGB, baseline B2 (follow-the-gap), B1 (potential field):
 
 ![test2_0017](demo/demo_test2_0017.gif)
 
-**test_0003** — oracle (độ sâu GT), RGB-clean, RGB-PPO v1, B1:
+**test_0003** — oracle (ground-truth depth), RGB-clean, RGB-PPO v1, B1:
 
 ![test_0003](demo/demo_test1_test_0003.gif)
 
-Video gốc: [`demo/demo_test2_0017.mp4`](demo/demo_test2_0017.mp4), [`demo/demo_test1_test_0003.mp4`](demo/demo_test1_test_0003.mp4).
+Original videos: [`demo/demo_test2_0017.mp4`](demo/demo_test2_0017.mp4), [`demo/demo_test1_test_0003.mp4`](demo/demo_test1_test_0003.mp4).
 
-## Cấu trúc
+## Repository layout
 
-| Thư mục | Nội dung |
+| Directory | Contents |
 |---|---|
-| `diffdodge/` | Mô phỏng khả vi, sinh world, policy, loss, huấn luyện BPTT/PPO, đánh giá sim, DA2 (suy luận + tinh chỉnh), DAgger |
-| `diffdodge/gz/models/` | Model Gazebo: x500 gắn camera RGB-D, rig chụp ảnh |
-| `diffdodge/tests/` | Unit test (`pytest`) |
-| `diffdodge_ros/` | Node ROS 2 điều khiển PX4 offboard, bộ chạy đánh giá SITL, script bật/tắt SITL |
-| `scripts/` | Chạy đánh giá, khoá protocol test, phân tích ghép cặp (McNemar), các chuỗi thí nghiệm |
-| `demo/` | Video demo bay SITL |
+| `diffdodge/` | Differentiable simulator, world generator, policy, losses, BPTT/PPO training, sim evaluation, DA2 (inference + fine-tuning), DAgger |
+| `diffdodge/gz/models/` | Gazebo models: x500 with an RGB-D camera, image-capture rig |
+| `diffdodge/tests/` | Unit tests (`pytest`) |
+| `diffdodge_ros/` | ROS 2 node for PX4 offboard control, SITL evaluation runner, SITL up/down scripts |
+| `scripts/` | Evaluation runs, test-protocol locking, paired analysis (McNemar), experiment pipelines |
+| `demo/` | SITL flight demos |
 
-## Cài đặt
+## Installation
 
 - Python 3.12, PyTorch (CUDA), `transformers`, `numpy`, `opencv-python`, `pytest`.
-- Cho SITL: PX4-Autopilot v1.15.4, Gazebo Harmonic, ROS 2 Jazzy, `ros_gz_bridge`, Micro XRCE-DDS Agent.
-- Đường dẫn dữ liệu mặc định là `/home/sup/data/diffdodge` (world, checkpoint, trọng số DA2); sửa trong script nếu đặt nơi khác.
+- For SITL: PX4-Autopilot v1.15.4, Gazebo Harmonic, ROS 2 Jazzy, `ros_gz_bridge`, Micro XRCE-DDS Agent.
+- The default data path is `/home/sup/data/diffdodge` (worlds, checkpoints, DA2 weights); edit the scripts if you store data elsewhere.
 
-## Sử dụng
+## Usage
 
 ```bash
-# Sinh world
+# Generate worlds
 python -m diffdodge.worlds --split dev --n 100 --out $DATA/worlds
 
-# Huấn luyện BPTT (60 phút trên GPU)
+# Train BPTT (60 minutes on a GPU)
 python -m diffdodge.train_bptt --device cuda --budget-min 60 --seed 0 --out $DATA/ckpt/bptt_s0 \
   --dev-pool $DATA/worlds/dev_pool.pt --main-pools $DATA/worlds/train_medium_pool.pt
 
-# Đánh giá trong sim
+# Evaluate in simulation
 python -m diffdodge.eval_sim --policy $DATA/ckpt/bptt_s0 --pool $DATA/worlds/dev_pool.pt \
   --split dev --system bptt_clean --train-seed 0 --device cuda --out runs/sim
 
-# Đánh giá SITL (PX4 + Gazebo), so sánh ghép cặp nhiều hệ trong cùng batch
+# Evaluate in SITL (PX4 + Gazebo), paired comparison of several systems in one batch
 bash scripts/v3/sitl_dev.sh runs/sitl 60 oracle=$DATA/ckpt/bptt_s0 rgb_clean=$DATA/ckpt/bptt_s0
 python scripts/v3/paired_filtered.py runs/sitl oracle rgb_clean
 
-# Unit test
+# Unit tests
 python -m pytest -q diffdodge/tests
 ```
 
-Tuỳ chọn khi bay (chỉ cho split dev/train): `--depth-xform-for SYSTEM=A,DELTA` cho policy thấy độ sâu `A·d − DELTA`.
+Flight-time option (dev/train splits only): `--depth-xform-for SYSTEM=A,DELTA` makes the policy see depth `A·d − DELTA`.
 
-## Kết quả
+## Results
 
-**Test niêm phong (test3, 60 world, SITL):**
+**Sealed test set (test3, 60 worlds, SITL):**
 
-| Hệ | Thành công |
+| System | Success |
 |---|---|
-| Oracle (độ sâu GT) | 40/60 (66,7 %) |
-| RGB (DA2 + BPTT) | 25/60 (41,7 %) |
-| RGB (DA2 + PPO) | 22/60 (36,7 %) |
-| Baseline follow-the-gap | 20/60 (33,3 %) |
+| Oracle (ground-truth depth) | 40/60 (66.7 %) |
+| RGB (DA2 + BPTT) | 25/60 (41.7 %) |
+| RGB (DA2 + PPO) | 22/60 (36.7 %) |
+| Follow-the-gap baseline | 20/60 (33.3 %) |
 
-BPTT đạt 80 % thành công trên dev sim nhanh hơn PPO (trung bình 2.115 s so với 2.863 s; 3/3 so với 2/3 seed).
+BPTT reaches 80 % success on the simulated dev set faster than PPO (mean 2,115 s vs 2,863 s; 3/3 vs 2/3 seeds).
 
-**Thăm dò sau test3 (180 world dev mới, SITL, ghép cặp):**
+**Post-test3 exploration (180 new dev worlds, SITL, paired):**
 
-| Cấu hình | Thành công |
+| Configuration | Success |
 |---|---|
-| RGB gốc | ≈ 45 % |
-| RGB + lệch độ sâu 0,1 m khi bay | ≈ 54–56 % |
-| Oracle (cùng policy) | ≈ 67–72 % |
+| RGB baseline | ≈ 45 % |
+| RGB + 0.1 m depth offset at flight time | ≈ 54–56 % |
+| Oracle (same policy) | ≈ 67–72 % |
 
-Nút thắt chính của hệ RGB là độ sâu đơn mắt ước lượng xa vật cản ở cự ly gần; trần của policy với độ sâu hoàn hảo khoảng 70 % trên SITL.
+The main bottleneck of the RGB system is that monocular depth overestimates the distance to nearby obstacles; with perfect depth, the policy's ceiling is about 70 % in SITL.
