@@ -1,0 +1,25 @@
+{
+  "schema": "dd-lock-v1",
+  "policy_sha": {
+    "oracle": {"0": null, "1": null, "2": null},
+    "rgb_clean": {"0": null, "1": null, "2": null},
+    "rgb_gauss": {"0": null, "1": null, "2": null},
+    "rgb_bridge": {"0": null, "1": null, "2": null},
+    "ppo": {"0": null, "1": null, "2": null}
+  },
+  "policy_dirs": {
+    "oracle": {"0": null, "1": null, "2": null},
+    "rgb_clean": {"0": null, "1": null, "2": null},
+    "rgb_gauss": {"0": null, "1": null, "2": null},
+    "rgb_bridge": {"0": null, "1": null, "2": null},
+    "ppo": {"0": null, "1": null, "2": null}
+  },
+  "da2_sha": null,
+  "err_dir": null,
+  "bridge_version": null,
+  "err_model_sha": null,
+  "err_json_sha": null,
+  "test_manifest_sha": null,
+  "git": null,
+  "locked_at": null
+}
