@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Isolated PX4 SITL for DiffDodge (CONTRACT H8): gz partition "diffdodge", PX4 instance 8, XRCE UDP 8900,
-# ROS_DOMAIN_ID 78, namespace /px4_8. Never touches instance 0 (sparrow) or 7 (PerchPilot).
+# ROS_DOMAIN_ID 78, namespace /px4_8. Never touches instance 0 (another vehicle) or 7 (PerchPilot).
 # usage: sitl_up.sh --world W.sdf --run-dir DIR [--pose x,y,z,r,p,y] [--no-bridge] [--no-depth-bridge] [--model x500_diffdodge]
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/../.." && pwd)
