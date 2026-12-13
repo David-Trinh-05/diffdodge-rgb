@@ -25,11 +25,15 @@ SITL flight trajectories seen from above (darker obstacles are taller) and altit
 
 ![test2_0017](demo/demo_test2_0017.gif)
 
+**dev_800325** — same policy and same DA2, only the depth handling differs: raw depth and a fixed 0.1 m offset collide; both conformal calibrations reach the goal:
+
+![dev_800325](demo/demo_devF_800325.gif)
+
 **test_0003** — oracle (ground-truth depth), RGB-clean, RGB-PPO v1, B1:
 
 ![test_0003](demo/demo_test1_test_0003.gif)
 
-Original videos: [`demo/demo_test2_0017.mp4`](demo/demo_test2_0017.mp4), [`demo/demo_test1_test_0003.mp4`](demo/demo_test1_test_0003.mp4).
+Original videos: [`demo/demo_devF_800325.mp4`](demo/demo_devF_800325.mp4), [`demo/demo_test2_0017.mp4`](demo/demo_test2_0017.mp4), [`demo/demo_test1_test_0003.mp4`](demo/demo_test1_test_0003.mp4).
 
 ## Repository layout
 
@@ -70,7 +74,40 @@ python scripts/v3/paired_filtered.py runs/sitl oracle rgb_clean
 python -m pytest -q diffdodge/tests
 ```
 
-Flight-time option (dev/train splits only): `--depth-xform-for SYSTEM=A,DELTA` makes the policy see depth `A·d − DELTA`.
+Flight-time depth options (dev/train splits only):
+
+- `--depth-xform-for SYSTEM=A,DELTA`: the policy sees depth `A·d − DELTA`.
+- `--depth-conformal-for SYSTEM=FILE:ALPHA`: conformal depth calibration (below).
+- `--da2-for SYSTEM=CKPT`: per-system depth model; a TinyGrid checkpoint is accepted in place of DA2.
+
+### Conformal depth calibration
+
+Monocular depth tends to place nearby obstacles too far away. `scripts/v7/conformal_depth.py` fits, on held-out in-flight frames, one factor per predicted-depth bin: the (1 − α) quantile of predicted/true depth over grid cells with an obstacle within 4 m. At flight time the node uses `d' = d / q(d)`, so that at least a fraction 1 − α of nearby obstacle cells are not predicted farther than they are. The factors are non-increasing in depth, so the correction commutes with the min-pooling that builds the policy grid; bins at 4 m and beyond are left unchanged (free space does not shrink).
+
+```bash
+python scripts/v7/conformal_depth.py --da2 $DATA/da2/ft_v3b/best.pt --alphas 0.1 0.05 --out $DATA/da2/conformal.json
+EVAL_EXTRA="--depth-conformal-for rgb_gauss=$DATA/da2/conformal.json:0.05" \
+  bash scripts/v3/sitl_dev.sh runs/sitl 80 rgb_clean=$DATA/ckpt/v4c32_s0 rgb_gauss=$DATA/ckpt/v4c32_s0
+```
+
+### TinyGrid
+
+`diffdodge/tinygrid.py`: a MobileNetV3-Small backbone (1.66 M parameters) reads RGB at 384×512 so that its stride-32 feature map is exactly the 12×16 policy grid, and a small head regresses the grid observation directly. An asymmetric Huber loss penalises predicting an obstacle farther than it is three times more than predicting it nearer.
+
+```bash
+python -m diffdodge.tinygrid train --out $DATA/da2/tinygrid_w3 --w-far 3
+python -m diffdodge.tinygrid eval --ckpt $DATA/da2/tinygrid_w3/best.pt
+```
+
+### Flight dashboard
+
+`diffdodge_ros/dashboard.py` (standard library only, Server-Sent Events) shows the top-down map with obstacles and trajectory, the altitude profile, the 12×16 depth grid the policy sees, speed and command history, and flight status. It reads the node's logs only.
+
+```bash
+python -m diffdodge_ros.dashboard --replay runs/sitl/runs/<world>__<system>   # replay one flight
+python -m diffdodge_ros.dashboard --live runs/sitl                            # follow a running batch
+# open http://127.0.0.1:8765  (append #snapshot to draw the whole flight at once)
+```
 
 ## Results
 
@@ -95,6 +132,28 @@ BPTT reaches 80 % success on the simulated dev set faster than PPO (mean 2,115 s
 
 The main bottleneck of the RGB system is that monocular depth overestimates the distance to nearby obstacles; with perfect depth, the policy's ceiling is about 70 % in SITL.
 
+**Depth calibration and TinyGrid (new dev worlds devF, 80 worlds × 4 configurations, one SITL batch, same policy):**
+
+| Configuration | Success | Collisions | One-sided McNemar vs raw |
+|---|---|---|---|
+| Raw DA2 depth | 36/80 (45.0 %) | 43 | — |
+| Fixed offset δ = 0.1 m | 46/80 (57.5 %) | 32 | p = 0.011 |
+| Conformal α = 0.1 | 47/80 (58.8 %) | 21 | p = 0.022 |
+| Conformal α = 0.05 | 52/80 (65.0 %) | 19 | p = 0.0035 |
+
+The pre-registered primary comparison (α = 0.1 better than δ = 0.1 m) was not met (p = 0.50). α = 0.05 was chosen after seeing devF; its confirmation on a new set of 80 dev worlds is in progress.
+
+Offline, on 476 held-out in-flight frames (coverage = fraction of grid cells with an obstacle within 4 m that are not predicted farther than they are):
+
+| Depth model | Coverage | Near AbsRel | Latency (GPU / CPU) |
+|---|---|---|---|
+| DA2-Small, fine-tuned | 0.643 | 0.379 | ~35 ms / — |
+| DA2 + conformal α = 0.05 | 0.945 | 0.537 | — |
+| TinyGrid, symmetric loss | 0.736 | 0.287 | 1.5 / 6.7 ms |
+| TinyGrid, asymmetric loss | 0.853 | 0.305 | 1.7 / 9.3 ms |
+
+TinyGrid has not been flown in SITL yet.
+
 ## Limitations
 
 - **Simulation only.** Every flight is PX4 SITL in Gazebo. There is no real-drone flight and no real camera.
@@ -102,4 +161,5 @@ The main bottleneck of the RGB system is that monocular depth overestimates the 
 - **BPTT vs PPO rests on 3 seeds each.** The time-to-80 % comparison (2,115 s vs 2,863 s) is a small-sample result.
 - **The post-test3 table is approximate.** It uses dev worlds, not a sealed set, and is given as ranges. The 0.1 m depth offset was not re-validated on a sealed set.
 - **Not reproducible from this repository alone.** The fine-tuned DA2 weights, trained checkpoints and world pools are not included. You can regenerate worlds and retrain, but the numbers above come from the author's data directory.
+- **The new depth-calibration and TinyGrid results are dev-set results.** Conformal α = 0.05 was selected on devF and is being confirmed on new worlds; TinyGrid is evaluated offline only so far.
 - **CI covers the unit tests only.** They run on CPU. SITL evaluation needs PX4, Gazebo, ROS 2 and a GPU, so it is not run in CI.

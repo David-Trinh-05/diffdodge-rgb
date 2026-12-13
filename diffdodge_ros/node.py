@@ -67,6 +67,14 @@ def da2_identity(arg):
     return arg, sha_file(arg)
 
 
+def is_tinygrid(path):
+    """v10: a TinyGrid checkpoint sits next to a meta.json with arch == "tinygrid" (diffdodge/tinygrid.py)."""
+    if not path:
+        return False
+    meta = os.path.join(os.path.dirname(path), "meta.json")
+    return os.path.exists(meta) and json.load(open(meta)).get("arch") == "tinygrid"
+
+
 class DodgeNode(Node):
     def __init__(self, a, world):
         # D2 smoke6: use_sim_time made rclpy run a Python /clock callback at 250 Hz (plus gt 83, lpos 54, camera 30 Hz),
@@ -115,10 +123,23 @@ class DodgeNode(Node):
             if sc.get("planar"):
                 self.planar = (float(sc["z_kp"]), float(sc["z_kd"]))
         self.use_rgb = a.system.startswith("rgb")
+        self.conformal = None
+        if a.depth_conformal:   # v10: "FILE:ALPHA" from scripts/v7/conformal_depth.py
+            path, alpha = a.depth_conformal.rsplit(":", 1)
+            cal = json.load(open(path))
+            q = torch.tensor(cal[alpha], dtype=torch.float32)
+            if bool((q[1:] > q[:-1] + 1e-9).any()) or bool((q < 1).any()):
+                raise ValueError("conformal margins must be >= 1 and non-increasing in depth")
+            self.conformal = (torch.tensor(cal["bins"], dtype=torch.float32), q)
         if self.use_rgb:
-            from diffdodge.da2.infer import load_model
             da2_path, self.da2_sha = da2_identity(a.da2)
-            self.da2 = load_model(da2_path, self.dev)
+            self.tinygrid = is_tinygrid(da2_path)   # v10: --da2 may name a TinyGrid checkpoint (same depth interface)
+            if self.tinygrid:
+                from diffdodge.tinygrid import load as load_tinygrid
+                self.da2 = load_tinygrid(da2_path, self.dev)
+            else:
+                from diffdodge.da2.infer import load_model
+                self.da2 = load_model(da2_path, self.dev)
         self._warmup()
         # ---- v5 runtime CBF safety filter (dev only; off unless --cbf / DD_CBF is set)
         self.cbf, self.gt_hist = None, []
@@ -446,7 +467,10 @@ class DodgeNode(Node):
     def _da2(self, img):
         """DA2 on self.dev -> metric depth [1,240,320] on CPU. Waits for the GPU by polling a CUDA event with
         sleeps (releases the GIL) instead of a blocking sync inside .cpu()."""
-        from diffdodge.da2.infer import predict
+        if self.tinygrid:
+            from diffdodge.tinygrid import predict_depth as predict
+        else:
+            from diffdodge.da2.infer import predict
         d = predict(self.da2, img, self.dev)
         if str(self.dev).startswith("cuda"):
             ev = torch.cuda.Event()
@@ -502,6 +526,9 @@ class DodgeNode(Node):
             d = torch.from_numpy(img.astype(np.float32, copy=True))[None]
         if self.a.depth_xform != (1.0, 0.0):   # v8 dev-only: policy sees a*d - delta (obstacles nearer)
             d = self.a.depth_xform[0] * d - self.a.depth_xform[1]
+        if self.conformal is not None:   # v10 dev-only: d / q(d), per-bin conformal margin (non-increasing q)
+            edges, q = self.conformal
+            d = d / q[torch.bucketize(d, edges, right=True).clamp(1, len(q)) - 1]
         grid = depth_proc(d, pool=20)
         if self.use_rgb and self.a.dilate_up > 0:
             grid = dilate_up(grid, self.a.dilate_up)
@@ -801,6 +828,8 @@ def main():
     ap.add_argument("--pair-depth", type=int, default=0, help="RGB systems: also subscribe GT depth and log da2_m/gt_m grids")
     ap.add_argument("--depth-xform", type=float, nargs=2, default=(1.0, 0.0), metavar=("A", "DELTA"),
                     help="v8 dev-only: policy depth = A*d - DELTA (m) before depth_proc")
+    ap.add_argument("--depth-conformal", default="", metavar="FILE:ALPHA",
+                    help="v10 dev-only: policy depth = d / q(d) with conformal per-bin margins (scripts/v7/conformal_depth.py)")
     ap.add_argument("--log-io", type=int, default=1, help="write per-inference grid/state/action to policy_io.jsonl")
     ap.add_argument("--cbf", default=os.environ.get("DD_CBF", ""),
                     help="v5 runtime CBF filter, e.g. 'r=0.6,k1=2,k2=2,mem=3' (keys: diffdodge_ros.safety.CbfFilter.KEYS)")

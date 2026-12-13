@@ -137,6 +137,8 @@ def _sitl_attempt(args, system, policy, world_path, run):
                 node.extend([flag, str(value)])
         if system in args.depth_xform_for:   # v8 dev-only test-time depth bias
             node.extend(["--depth-xform", *map(str, args.depth_xform_for[system])])
+        if system in args.depth_conformal_for:   # v10 dev-only conformal depth margin
+            node.extend(["--depth-conformal", args.depth_conformal_for[system]])
         if pair:   # v7 DAgger data: GT depth alongside DA2 in policy_io.jsonl (train worlds only)
             node.extend(["--pair-depth", "1"])
         try:
@@ -292,6 +294,8 @@ def main(argv=None):
                         help="v7 dev/train only: per-system DA2 weights (compare DA2 models in one batch)")
     parser.add_argument("--depth-xform-for", action="append", default=[], metavar="SYSTEM=A,DELTA",
                         help="v8 dev/train only: policy depth = A*d - DELTA for SYSTEM")
+    parser.add_argument("--depth-conformal-for", action="append", default=[], metavar="SYSTEM=FILE:ALPHA",
+                        help="v10 dev/train only: conformal per-bin depth margin for SYSTEM")
     parser.add_argument("--err-model", type=Path, help="Artifact to verify against LOCK.json on test")
     parser.add_argument("--err-dir", type=Path, help="Error-model directory to verify (default: from LOCK.json)")
     parser.add_argument("--out", type=Path, required=True)
@@ -343,6 +347,16 @@ def main(argv=None):
     if xform and args.split not in ("dev", "train"):
         parser.error("--depth-xform-for is for dev/train exploration only")
     args.depth_xform_for = xform
+    conformal = {}
+    for entry in args.depth_conformal_for:
+        system, sep, val = entry.partition("=")
+        path, sep2, alpha = val.rpartition(":")
+        if not sep or not sep2 or system not in SYSTEMS or not Path(path).is_file():
+            parser.error(f"Expected --depth-conformal-for SYSTEM=FILE:ALPHA with an existing FILE, got {entry!r}")
+        conformal[system] = f"{Path(path).resolve()}:{alpha}"
+    if conformal and args.split not in ("dev", "train"):
+        parser.error("--depth-conformal-for is for dev/train exploration only")
+    args.depth_conformal_for = conformal
     if "oracle_x" in args.systems and args.split not in ("dev", "train"):
         parser.error("oracle_x is a dev/train exploration label")
     try:
@@ -370,7 +384,8 @@ def main(argv=None):
                       log_io=args.log_io, ekf_settle=args.ekf_settle,
                       **({"pair_depth": 1} if args.pair_depth else {}),
                       **({"da2_for": {k: str(v) for k, v in sorted(da2_for.items())}} if da2_for else {}),
-                      **({"depth_xform_for": dict(sorted(xform.items()))} if xform else {}))
+                      **({"depth_xform_for": dict(sorted(xform.items()))} if xform else {}),
+                      **({"depth_conformal_for": dict(sorted(conformal.items()))} if conformal else {}))
         config_sha = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
         rng = random.Random(args.seed)
         results = args.out / "results"
