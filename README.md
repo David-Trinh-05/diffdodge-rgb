@@ -17,6 +17,8 @@ RGB 320×240 ─► DA2 (518×700, fp16, ~35 ms) ─► 12×16 depth grid ─┐
 state: velocity, goal direction, distance, z, last 3 actions ───┘
 ```
 
+Read the [case study](docs/case-study.md) for the design reasoning, the results with their statistical tests, and where the system fails.
+
 ## Demo
 
 SITL flight trajectories seen from above (darker obstacles are taller) and altitude along x; the dashed circle is the goal.
