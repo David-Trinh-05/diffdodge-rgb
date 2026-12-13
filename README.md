@@ -120,7 +120,17 @@ python -m diffdodge_ros.dashboard --live runs/sitl                            # 
 | RGB (DA2 + PPO) | 22/60 (36.7 %) |
 | Follow-the-gap baseline | 20/60 (33.3 %) |
 
-BPTT reaches 80 % success on the simulated dev set faster than PPO (mean 2,115 s vs 2,863 s; 3/3 vs 2/3 seeds).
+BPTT reaches 80 % success on the simulated dev set faster than PPO (mean 2,115 s vs 2,863 s; 3/3 vs 2/3 seeds; exact one-sided Mann–Whitney p = 0.20 with 3 + 3 seeds).
+
+Pre-registered paired comparisons on the same 60 sealed worlds (one-sided exact McNemar, Holm correction over the three tests). "v2" is the earlier BPTT policy.
+
+| Comparison (A vs B) | Only A succeeds | Only B succeeds | p | Holm p |
+|---|---|---|---|---|
+| RGB BPTT vs RGB BPTT v2 | 12 | 9 | 0.332 | 0.664 |
+| RGB BPTT vs follow-the-gap | 16 | 11 | 0.221 | 0.663 |
+| RGB BPTT vs RGB PPO | 18 | 15 | 0.364 | 0.664 |
+
+None of the three differences is significant. The gap to the oracle is clear: the oracle succeeds where RGB fails in 21 worlds and the reverse happens in 6 (secondary comparison, not corrected, p = 0.003). In the simulator on the same 60 worlds, BPTT reaches 76.7 ± 5.8 % and PPO 62.8 ± 7.9 % (3 seeds each, mean ± SD; follow-the-gap 53.3 %, one run; no test applied). Reproduce the tables with `python scripts/v3/analyze_test3.py --data $DATA` (the generated table headings are in Vietnamese).
 
 **Post-test3 exploration (180 new dev worlds, SITL, paired):**
 
@@ -157,8 +167,8 @@ TinyGrid has not been flown in SITL yet.
 ## Limitations
 
 - **Simulation only.** Every flight is PX4 SITL in Gazebo. There is no real-drone flight and no real camera.
-- **Absolute success is modest.** On the sealed test set the RGB system succeeds in 41.7 % of worlds against 66.7 % for the oracle. The 95 % Wilson intervals of RGB (30–54 %) and follow-the-gap (23–46 %) overlap, and the test3 table is not accompanied by a significance test.
-- **BPTT vs PPO rests on 3 seeds each.** The time-to-80 % comparison (2,115 s vs 2,863 s) is a small-sample result.
+- **Absolute success is modest.** On the sealed test set the RGB system succeeds in 41.7 % of worlds against 66.7 % for the oracle. The 95 % Wilson intervals of RGB (30–54 %) and follow-the-gap (23–46 %) overlap, and none of the three paired SITL comparisons is significant after Holm correction (smallest p = 0.66). The sealed set does not show that the BPTT policy beats follow-the-gap, PPO or the earlier version; only the gap to the oracle is clear.
+- **BPTT vs PPO rests on 3 seeds each.** The time-to-80 % comparison (2,115 s vs 2,863 s, p = 0.20) is a small-sample result.
 - **The post-test3 table is approximate.** It uses dev worlds, not a sealed set, and is given as ranges. The 0.1 m depth offset was not re-validated on a sealed set.
 - **Not reproducible from this repository alone.** The fine-tuned DA2 weights, trained checkpoints and world pools are not included. You can regenerate worlds and retrain, but the numbers above come from the author's data directory.
 - **The new depth-calibration and TinyGrid results are dev-set results.** Conformal α = 0.05 was selected on devF and is being confirmed on new worlds; TinyGrid is evaluated offline only so far.
