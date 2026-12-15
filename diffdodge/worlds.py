@@ -20,6 +20,7 @@ SEEDS = {
     "ood": range(400000, 400050),
     "test2": range(500000, 500100),  # second sealed test, created after the first test was unsealed
     "test3": range(700000, 700100),  # v3 sealed test (docs/PROTOCOL_test3.md), created after LOCK_test3
+    "test4": range(900000, 900100),  # v10 sealed test (docs/PROTOCOL_test4.md), generated after PROTOCOL_test4 is frozen
 }
 FAMILIES = ("normal", "thin", "ood")
 DENSITIES = {"sparse": 0.08, "medium": 0.15, "dense": 0.25}

@@ -16,6 +16,7 @@ from diffdodge.baseline import BASELINES
 from diffdodge.da2 import BASE_SHA
 from diffdodge.evaluate import check_locks, outcome_from_trace, swept_collision, validate_result
 from diffdodge.experiment_lock import file_sha256, verify_test_lock
+from diffdodge import lock_test4
 from diffdodge.worlds import sha256_world
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -221,6 +222,8 @@ def _resume(run_root, result_path, row, world, lock, args):
         pass
     if previous and any(previous.get(key) != value for key, value in row.items()):
         raise ValueError(f"Batch settings changed for {result_path}. Use a new --out directory.")
+    if previous and args.split == "test4" and previous["outcome"] == "infra_error":
+        return previous, 0   # PROTOCOL_test4 §5: an exhausted infra_error is final, never retried on resume
     attempts = sorted((int(path.name.removeprefix("attempt_")), path)
                       for path in run_root.glob("attempt_*")
                       if path.is_dir() and path.name.removeprefix("attempt_").isdigit())
@@ -259,7 +262,11 @@ def _trial(args, policy, world_path, world, lock, row, result_path):
             return recovered
     began = time.monotonic()
     errors = []
-    for attempt in range(first, first + 3):
+    stop = lock_test4.RULES["max_attempts"] if args.split == "test4" else first + 3
+    if first >= stop:   # test4: attempts already used up by interrupted runs
+        attempt, run = first - 1, run_root / f"attempt_{first - 1}"
+        errors.append("attempt budget exhausted before this resume")
+    for attempt in range(first, stop):
         run = run_root / f"attempt_{attempt}"
         run.mkdir()
         _write_json(run / "attempt.json", dict(attempt=attempt))
@@ -286,7 +293,7 @@ def _trial(args, policy, world_path, world, lock, row, result_path):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
-    parser.add_argument("--split", choices=("train", "dev", "test", "test2", "test3", "ood", "calib"), required=True)
+    parser.add_argument("--split", choices=("train", "dev", "test", "test2", "test3", "test4", "ood", "calib"), required=True)
     parser.add_argument("--systems", nargs="+", choices=SYSTEMS, default=SYSTEMS)
     parser.add_argument("--policy", action="append", default=[], metavar="SYSTEM=DIR")
     parser.add_argument("--da2", metavar="FILE|base")
@@ -295,7 +302,9 @@ def main(argv=None):
     parser.add_argument("--depth-xform-for", action="append", default=[], metavar="SYSTEM=A,DELTA",
                         help="v8 dev/train only: policy depth = A*d - DELTA for SYSTEM")
     parser.add_argument("--depth-conformal-for", action="append", default=[], metavar="SYSTEM=FILE:ALPHA",
-                        help="v10 dev/train only: conformal per-bin depth margin for SYSTEM")
+                        help="v10: per-bin depth margin for SYSTEM (dev/train; test4 only as sealed in LOCK_test4)")
+    parser.add_argument("--only-worlds", type=Path, metavar="FILE",
+                        help="test4/dev: run only the world IDs listed in FILE (PROTOCOL_test4 §6 overload reruns)")
     parser.add_argument("--err-model", type=Path, help="Artifact to verify against LOCK.json on test")
     parser.add_argument("--err-dir", type=Path, help="Error-model directory to verify (default: from LOCK.json)")
     parser.add_argument("--out", type=Path, required=True)
@@ -313,8 +322,9 @@ def main(argv=None):
     parser.add_argument("--pair-depth", type=int, choices=(0, 1), default=0,
                         help="v7 DAgger data collection: bridge GT depth and log it next to DA2 (RGB systems)")
     args = parser.parse_args(argv)
-    lock_path = LOCK_PATH.with_name(f"LOCK_{args.split}.json") if args.split in ("test2", "test3") else LOCK_PATH
-    if args.split in ("test", "test2", "test3") and (not args.unseal_test or not lock_path.is_file()):
+    lock_path = (LOCK_PATH.with_name(f"LOCK_{args.split}.json") if args.split in ("test2", "test3", "test4")
+                 else LOCK_PATH)
+    if args.split in ("test", "test2", "test3", "test4") and (not args.unseal_test or not lock_path.is_file()):
         parser.error(f"Test split is sealed. Requires --unseal-test and a valid {lock_path}")
     if (len(set(args.systems)) != len(args.systems) or min(args.block_size, args.limit) <= 0
             or not all(math.isfinite(x) and x > 0 for x in (args.timeout, args.t_max))
@@ -354,8 +364,10 @@ def main(argv=None):
         if not sep or not sep2 or system not in SYSTEMS or not Path(path).is_file():
             parser.error(f"Expected --depth-conformal-for SYSTEM=FILE:ALPHA with an existing FILE, got {entry!r}")
         conformal[system] = f"{Path(path).resolve()}:{alpha}"
-    if conformal and args.split not in ("dev", "train"):
-        parser.error("--depth-conformal-for is for dev/train exploration only")
+    if conformal and args.split not in ("dev", "train", "test4"):
+        parser.error("--depth-conformal-for is for dev/train exploration (or the sealed test4 arm) only")
+    if args.only_worlds is not None and args.split not in ("dev", "test4"):
+        parser.error("--only-worlds is for test4 overload reruns (or dev) only")
     args.depth_conformal_for = conformal
     if "oracle_x" in args.systems and args.split not in ("dev", "train"):
         parser.error("oracle_x is a dev/train exploration label")
@@ -368,13 +380,28 @@ def main(argv=None):
             policies[system] = Path(path).resolve()
         manifest = args.manifest.resolve()
         manifest_sha = file_sha256(manifest)
+        only = set(args.only_worlds.read_text(encoding="utf-8").split()) if args.only_worlds is not None else None
         git = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         if args.split == "test3":
             _verify_test3_lock(lock_path, manifest_sha, args.da2, policies, args.systems)
+        elif args.split == "test4":
+            extra = [name for name, used in (("--da2-for", da2_for), ("--depth-xform-for", xform),
+                                             ("--pair-depth", args.pair_depth), ("--dry-run", args.dry_run))
+                     if used]
+            lock_test4.verify_run(_read_json(lock_path), manifest_sha=manifest_sha, systems=args.systems,
+                                  policies=policies, da2=args.da2, margins=conformal, extra=extra,
+                                  out=args.out, only_worlds=only,
+                                  run=dict(t_max=args.t_max, timeout=args.timeout, cmd_mode=args.cmd_mode,
+                                           ekf_settle=args.ekf_settle, log_io=args.log_io,
+                                           block_size=args.block_size, seed=args.seed, limit=args.limit))
         elif args.split in ("test", "test2"):
             verify_test_lock(lock_path, git, manifest_sha, args.da2,
                              args.err_model, policies, args.systems, err_dir=args.err_dir)
         worlds = _locked_worlds(manifest, args.split, args.limit, args.dry_run)
+        if only is not None:
+            if not only or only - {world["world_id"] for _, world in worlds}:
+                raise ValueError(f"--only-worlds lists IDs outside the locked {args.split} worlds")
+            worlds = [(path, world) for path, world in worlds if world["world_id"] in only]
         locks = _locked_systems(args.systems, policies, args.da2, args.dry_run, da2_for)
         if not args.dry_run and any(not (SCRIPTS / f"sitl_{name}.sh").is_file() for name in ("up", "down")):
             raise ValueError(f"Missing SITL scripts under {SCRIPTS}")
@@ -385,7 +412,9 @@ def main(argv=None):
                       **({"pair_depth": 1} if args.pair_depth else {}),
                       **({"da2_for": {k: str(v) for k, v in sorted(da2_for.items())}} if da2_for else {}),
                       **({"depth_xform_for": dict(sorted(xform.items()))} if xform else {}),
-                      **({"depth_conformal_for": dict(sorted(conformal.items()))} if conformal else {}))
+                      **({"depth_conformal_for": dict(sorted(conformal.items()))} if conformal else {}),
+                      **({"only_worlds": sorted(world["world_id"] for _, world in worlds)}
+                         if args.only_worlds is not None else {}))
         config_sha = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
         rng = random.Random(args.seed)
         results = args.out / "results"
