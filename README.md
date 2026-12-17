@@ -1,6 +1,6 @@
 # DiffDodge-RGB
 
-[![Tests](https://github.com/David-Trinh-05/DA2/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Trinh-05/DA2/actions/workflows/ci.yml)
+[![Tests](https://github.com/David-Trinh-05/diffdodge-rgb/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Trinh-05/diffdodge-rgb/actions/workflows/ci.yml)
 
 Learning a high-speed (3 m/s) obstacle-avoidance policy for a quadrotor from **a single RGB camera**.
 
