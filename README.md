@@ -1,10 +1,10 @@
 # DiffDodge-RGB
 
-[![Tests](https://github.com/David-Trinh-05/diffdodge-rgb/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Trinh-05/diffdodge-rgb/actions/workflows/ci.yml)
+[![Tests](https://github.com/David-Trinh-05/DA2/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Trinh-05/DA2/actions/workflows/ci.yml)
 
 Learning a high-speed (3 m/s) obstacle-avoidance policy for a quadrotor from **a single RGB camera**.
 
-RGB images go through **Depth Anything V2** (fine-tuned on Gazebo images) to produce a depth map. A small CNN turns the depth into an acceleration command. The network is trained in two ways for comparison:
+RGB images go through **Depth Anything V2** (fine-tuned on Gazebo images) to produce a depth map, which is then corrected by a **per-depth-bin quantile calibration** (split-conformal style) because monocular depth places nearby obstacles too far away. A small CNN turns the depth into an acceleration command. The network is trained in two ways for comparison:
 
 - **BPTT:** backpropagation through a hand-written differentiable physics simulator (`diffdodge/sim.py`).
 - **PPO:** reinforcement learning with the same loss/reward and the same time budget.
@@ -12,9 +12,9 @@ RGB images go through **Depth Anything V2** (fine-tuned on Gazebo images) to pro
 The policy is evaluated in closed loop with **PX4 SITL v1.15.4 + Gazebo Harmonic + ROS 2 Jazzy**.
 
 ```
-RGB 320×240 ─► DA2 (518×700, fp16, ~35 ms) ─► 12×16 depth grid ─┐
-                                                                ├─► Actor CNN ─► a_cmd (15 Hz) ─► PX4 offboard
-state: velocity, goal direction, distance, z, last 3 actions ───┘
+RGB 320×240 ─► DA2 (518×700, fp16) ─► d' = d / q(d) ─► 12×16 depth grid ─┐
+                                                                          ├─► Actor CNN ─► a_cmd (15 Hz) ─► PX4 offboard
+state: velocity, goal direction, distance, z, last 3 actions ─────────────┘
 ```
 
 Read the [case study](docs/case-study.md) for the design reasoning, the results with their statistical tests, and where the system fails.
@@ -113,7 +113,17 @@ python -m diffdodge_ros.dashboard --live runs/sitl                            # 
 
 ## Results
 
-**Sealed test set (test3, 60 worlds, SITL):**
+**Main result: sealed test set 4 (test4, 98 paired worlds, SITL).** Same policy and same fine-tuned DA2 in every arm; the only difference is the flight-time depth calibration (α = 0.05). The protocol was hashed before the 100 worlds were generated; the worlds, policy, depth model, calibration table and code were hashed before the run, and the set was run once.
+
+| System | Success | 95 % Wilson | Collisions | Timeouts |
+|---|---|---|---|---|
+| RGB, raw DA2 depth | 41/98 (41.8 %) | 32.6–51.7 % | 56 | 1 |
+| **RGB + depth calibration, α = 0.05** | **56/98 (57.1 %)** | 47.3–66.5 % | 24 | 17 |
+| Oracle (ground-truth depth, reference) | 59/98 (60.2 %) | 50.3–69.3 % | 33 | 6 |
+
+Pre-registered primary test (one-sided exact McNemar, calibrated > raw): only the calibrated arm succeeds in 23 worlds, only the raw arm in 8, **p = 0.0053**. Difference +15.3 points (Newcombe 95 % CI +4.3 to +25.7). Keeping the overloaded runs that the protocol excludes gives p = 0.003. The gap between RGB and the oracle shrinks from 25 points on test3 to 3 points. Collisions caused by depth errors mostly disappear (frontal 16 → 4, ground 7 → 0, side 13 → 5); the cost is more timeouts (1 → 17), most of them hovering near the training altitude ceiling, a failure the oracle shows too. A second, independently written analyzer reproduces every number. Two pre-set goals are **not** met: the 70 % dev success originally required to open a new test set, and the 80 % target. Scorer: `scripts/v7/analyze_test4.py`; frame-to-command latency p95 has median 58 ms (RGB) and 21 ms (oracle), below the 66.7 ms control period.
+
+**Sealed test set 3 (test3, 60 worlds, SITL):**
 
 | System | Success |
 |---|---|
@@ -153,7 +163,7 @@ The main bottleneck of the RGB system is that monocular depth overestimates the 
 | Conformal α = 0.1 | 47/80 (58.8 %) | 21 | p = 0.022 |
 | Conformal α = 0.05 | 52/80 (65.0 %) | 19 | p = 0.0035 |
 
-The pre-registered primary comparison (α = 0.1 better than δ = 0.1 m) was not met (p = 0.50). α = 0.05 was chosen after seeing devF; its confirmation on a new set of 80 dev worlds is in progress.
+The pre-registered primary comparison (α = 0.1 better than δ = 0.1 m) was not met (p = 0.50). α = 0.05 was chosen after seeing devF, so it was confirmed, pre-registered, on 80 new dev worlds (devG) before test4 was generated: 37/80 → 51/80, p = 0.005. A stricter α = 0.02 does not reduce collisions further and nearly doubles timeouts.
 
 Offline, on 476 held-out in-flight frames (coverage = fraction of grid cells with an obstacle within 4 m that are not predicted farther than they are):
 
@@ -164,14 +174,15 @@ Offline, on 476 held-out in-flight frames (coverage = fraction of grid cells wit
 | TinyGrid, symmetric loss | 0.736 | 0.287 | 1.5 / 6.7 ms |
 | TinyGrid, asymmetric loss | 0.853 | 0.305 | 1.7 / 9.3 ms |
 
-TinyGrid has not been flown in SITL yet.
+On 80 new dev worlds (devH), the pre-registered criterion (TinyGrid + calibration no more than 10 points worse than DA2 + calibration) was **not met**: 36/80 vs 44/80. Calibration on top of TinyGrid hurts (timeouts 8 → 21) because its asymmetric loss is already conservative. Raw TinyGrid reaches 43/80 with an end-to-end p95 latency of 14.8 ms against 40.5 ms, so it remains an option for hardware without a GPU; the main configuration keeps DA2.
 
 ## Limitations
 
 - **Simulation only.** Every flight is PX4 SITL in Gazebo. There is no real-drone flight and no real camera.
-- **Absolute success is modest.** On the sealed test set the RGB system succeeds in 41.7 % of worlds against 66.7 % for the oracle. The 95 % Wilson intervals of RGB (30–54 %) and follow-the-gap (23–46 %) overlap, and none of the three paired SITL comparisons is significant after Holm correction (smallest p = 0.66). The sealed set does not show that the BPTT policy beats follow-the-gap, PPO or the earlier version; only the gap to the oracle is clear.
+- **Absolute success is modest.** Even with calibration, RGB succeeds in 57.1 % of test4 worlds and the oracle in 60.2 %: the policy, not depth, is now the bottleneck (collisions when climbing over obstacles, timeouts near the training ceiling). On test3 the RGB system succeeded in 41.7 % of worlds against 66.7 % for the oracle. The 95 % Wilson intervals of RGB (30–54 %) and follow-the-gap (23–46 %) overlap, and none of the three paired SITL comparisons is significant after Holm correction (smallest p = 0.66). The sealed set does not show that the BPTT policy beats follow-the-gap, PPO or the earlier version; only the gap to the oracle is clear.
 - **BPTT vs PPO rests on 3 seeds each.** The time-to-80 % comparison (2,115 s vs 2,863 s, p = 0.20) is a small-sample result.
 - **The post-test3 table is approximate.** It uses dev worlds, not a sealed set, and is given as ranges. The 0.1 m depth offset was not re-validated on a sealed set.
 - **Not reproducible from this repository alone.** The fine-tuned DA2 weights, trained checkpoints and world pools are not included. You can regenerate worlds and retrain, but the numbers above come from the author's data directory.
-- **The new depth-calibration and TinyGrid results are dev-set results.** Conformal α = 0.05 was selected on devF and is being confirmed on new worlds; TinyGrid is evaluated offline only so far.
+- **Coverage is measured, not guaranteed.** Grid cells within one image, and consecutive frames, are correlated, so the split-conformal exchangeability assumption does not strictly hold; the 0.945 coverage is an empirical figure on held-out frames.
+- **Calibration trades collisions for timeouts** (1 → 17 on test4). A per-cell adaptive margin was tried offline and shrank the margin by at most about 8 % while lowering near-range coverage, so it was not flown.
 - **CI covers the unit tests only.** They run on CPU. SITL evaluation needs PX4, Gazebo, ROS 2 and a GPU, so it is not run in CI.
