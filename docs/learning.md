@@ -66,6 +66,18 @@ The aggregated student's collisions grew from 7 to 24 and timeouts from 10 to 18
 
 [Training and per-world results](../results/replay/distill.json) · [Delay results](../results/replay/stale.json) · [Training code](../experiments/distill.py)
 
+## Replaying on CPU and CUDA
+
+I regenerated all 100 worlds with the public generator and compared the obstacle, start and goal tensors with the archived pool. All matched exactly. Both released seed-zero models reproduced all 200 CUDA outcomes when loaded from NPZ. On CPU, batches of two gave **197/200 matching outcomes**. The teacher-only student completed 83 worlds and the aggregated student completed 84 on CPU. The same three cases still differed when I matched the GPU batch size to the CPU batch size.
+
+| Student | World | CUDA, 100 | CUDA, 2 | CPU, 2 |
+|---|---|---|---|---|
+| Teacher only | dev_0011 | Collision | Collision | Success |
+| Aggregated | dev_0005 | Timeout | Timeout | Success |
+| Aggregated | dev_0047 | Timeout | Timeout | Collision |
+
+This is an end-to-end device comparison. Both the renderer and the policy change compute backend. The [diagnostic](../experiments/compare_replay.py) cannot assign the differences to either component alone. I retain the original CUDA counts throughout. The two-world CI smoke check predates the full CPU comparison and does not test device equivalence.
+
 ## Reproduce from a clone
 
 Run from the repository root. The paired report only needs NumPy. PyTorch is required for simulation. The two seed-zero students are included as numeric NPZ arrays. The replay regenerates development worlds 200000–200099, runs closed-loop rollouts and lists outcomes that differ from the saved CUDA results. Use the short CPU command first.
@@ -76,6 +88,7 @@ python -m experiments.paired
 python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 python -m experiments.replay_student --limit 2 --strict
 python -m experiments.replay_student --device cpu --jobs 4
+python -m experiments.compare_replay
 ~~~
 
 On a CUDA PyTorch installation the full study can be checked more quickly. The delay command defaults to the two public students. Plotting requires Matplotlib.
