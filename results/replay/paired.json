@@ -1,0 +1,696 @@
+{
+  "common": {
+    "n": 96,
+    "oracle": 57,
+    "rgb_conf": 56,
+    "rgb_raw": 40
+  },
+  "diagnostics": {
+    "oracle": {
+      "collisions": {
+        "frontal": 2,
+        "ground": 2,
+        "overhead": 20,
+        "side_seen": 3,
+        "side_unseen": 6
+      },
+      "slow_high": 5,
+      "timeouts": 6
+    },
+    "rgb_conf": {
+      "collisions": {
+        "frontal": 4,
+        "overhead": 15,
+        "side_seen": 3,
+        "side_unseen": 2
+      },
+      "slow_high": 7,
+      "timeouts": 17
+    },
+    "rgb_raw": {
+      "collisions": {
+        "frontal": 16,
+        "ground": 7,
+        "overhead": 20,
+        "side_seen": 8,
+        "side_unseen": 5
+      },
+      "slow_high": 0,
+      "timeouts": 1
+    }
+  },
+  "first": {
+    "a": 23,
+    "b": 21,
+    "c": 6,
+    "conf": 44,
+    "counts": {
+      "oracle": {},
+      "rgb_conf": {
+        "collision": 21,
+        "safety_abort": 23,
+        "success": 44,
+        "timeout": 12
+      },
+      "rgb_raw": {
+        "collision": 49,
+        "safety_abort": 22,
+        "success": 29
+      }
+    },
+    "d": 50,
+    "diff": [
+      0.15000000000000002,
+      0.0494771067172418,
+      0.24579584218659334
+    ],
+    "n": 100,
+    "oracle": [
+      0,
+      0,
+      null
+    ],
+    "p": 0.0029623061418533325,
+    "passed": true,
+    "raw": 29,
+    "wilson_conf": [
+      0.34672026630160796,
+      0.5377189534832302
+    ],
+    "wilson_raw": [
+      0.2101483574912227,
+      0.3853889117557111
+    ]
+  },
+  "labels": {
+    "test4_0000": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0001": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0002": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0003": {
+      "oracle": "timeout",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0004": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0005": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0006": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0007": {
+      "oracle": "collision",
+      "rgb_conf": "collision",
+      "rgb_raw": "success"
+    },
+    "test4_0008": {
+      "oracle": "success",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0009": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0010": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0011": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0012": {
+      "oracle": "collision",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0013": {
+      "oracle": "success",
+      "rgb_conf": "timeout",
+      "rgb_raw": "success"
+    },
+    "test4_0014": {
+      "oracle": "collision",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0015": {
+      "oracle": "success",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0016": {
+      "oracle": "collision",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0017": {
+      "oracle": "collision",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0018": {
+      "oracle": "success",
+      "rgb_conf": "collision",
+      "rgb_raw": "success"
+    },
+    "test4_0019": {
+      "oracle": "success",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0020": {
+      "oracle": "success",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0021": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0022": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0023": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0024": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0025": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0026": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0027": {
+      "oracle": "collision",
+      "rgb_conf": "safety_abort",
+      "rgb_raw": "collision"
+    },
+    "test4_0028": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0029": {
+      "oracle": "success",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0030": {
+      "oracle": "success",
+      "rgb_conf": "timeout",
+      "rgb_raw": "success"
+    },
+    "test4_0031": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0032": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0033": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0034": {
+      "oracle": "collision",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0035": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0036": {
+      "oracle": "success",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0037": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0038": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0039": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0040": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0041": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0042": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0043": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0044": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0045": {
+      "oracle": "collision",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0046": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0047": {
+      "oracle": "collision",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0048": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0049": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0050": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0051": {
+      "oracle": "success",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0052": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0053": {
+      "oracle": "timeout",
+      "rgb_conf": "timeout",
+      "rgb_raw": "timeout"
+    },
+    "test4_0054": {
+      "oracle": "success"
+    },
+    "test4_0055": {
+      "oracle": "success"
+    },
+    "test4_0056": {
+      "oracle": "success",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0057": {
+      "rgb_conf": "collision",
+      "rgb_raw": "success"
+    },
+    "test4_0058": {
+      "oracle": "timeout",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0059": {
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0060": {
+      "oracle": "collision",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0061": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0062": {
+      "oracle": "success",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0063": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0064": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0065": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0066": {
+      "oracle": "collision",
+      "rgb_conf": "collision",
+      "rgb_raw": "success"
+    },
+    "test4_0067": {
+      "oracle": "timeout",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0068": {
+      "oracle": "collision",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0069": {
+      "oracle": "timeout",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0070": {
+      "oracle": "success",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0071": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0072": {
+      "oracle": "collision",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0073": {
+      "oracle": "success",
+      "rgb_conf": "collision",
+      "rgb_raw": "success"
+    },
+    "test4_0074": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0075": {
+      "oracle": "success",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0076": {
+      "oracle": "timeout",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0077": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0078": {
+      "oracle": "collision",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0079": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0080": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0081": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0082": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0083": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0084": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0085": {
+      "oracle": "collision",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0086": {
+      "oracle": "collision",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0087": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0088": {
+      "oracle": "collision",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0089": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0090": {
+      "oracle": "success",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0091": {
+      "oracle": "collision",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    },
+    "test4_0092": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0093": {
+      "oracle": "collision",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0094": {
+      "oracle": "success",
+      "rgb_conf": "collision",
+      "rgb_raw": "collision"
+    },
+    "test4_0095": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0096": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "collision"
+    },
+    "test4_0097": {
+      "oracle": "success",
+      "rgb_conf": "success",
+      "rgb_raw": "success"
+    },
+    "test4_0098": {
+      "oracle": "success",
+      "rgb_conf": "collision",
+      "rgb_raw": "success"
+    },
+    "test4_0099": {
+      "oracle": "success",
+      "rgb_conf": "timeout",
+      "rgb_raw": "collision"
+    }
+  },
+  "primary": {
+    "a": 33,
+    "b": 23,
+    "c": 8,
+    "conf": 56,
+    "counts": {
+      "oracle": {
+        "collision": 33,
+        "success": 59,
+        "timeout": 6
+      },
+      "rgb_conf": {
+        "collision": 24,
+        "safety_abort": 1,
+        "success": 56,
+        "timeout": 17
+      },
+      "rgb_raw": {
+        "collision": 56,
+        "success": 41,
+        "timeout": 1
+      }
+    },
+    "d": 34,
+    "diff": [
+      0.15306122448979587,
+      0.04287088628309112,
+      0.2568198006981321
+    ],
+    "n": 98,
+    "oracle": [
+      59,
+      98,
+      [
+        0.5030495272292229,
+        0.6933341482561485
+      ]
+    ],
+    "p": 0.005336920265108347,
+    "passed": true,
+    "raw": 41,
+    "wilson_conf": [
+      0.47258436300370676,
+      0.664884209836053
+    ],
+    "wilson_raw": [
+      0.32559186361349046,
+      0.5173011959982126
+    ]
+  },
+  "reruns": {
+    "oracle": [
+      "test4_0038",
+      "test4_0039",
+      "test4_0040",
+      "test4_0041",
+      "test4_0042",
+      "test4_0043",
+      "test4_0044",
+      "test4_0045",
+      "test4_0046",
+      "test4_0047",
+      "test4_0048",
+      "test4_0049",
+      "test4_0050",
+      "test4_0051",
+      "test4_0052",
+      "test4_0053",
+      "test4_0054",
+      "test4_0055",
+      "test4_0056",
+      "test4_0057",
+      "test4_0058",
+      "test4_0059",
+      "test4_0060",
+      "test4_0061",
+      "test4_0062"
+    ],
+    "rgb": [
+      "test4_0032",
+      "test4_0038",
+      "test4_0039",
+      "test4_0040",
+      "test4_0041",
+      "test4_0042",
+      "test4_0043",
+      "test4_0044",
+      "test4_0045",
+      "test4_0046",
+      "test4_0047",
+      "test4_0048",
+      "test4_0049",
+      "test4_0050",
+      "test4_0051",
+      "test4_0052",
+      "test4_0053",
+      "test4_0054",
+      "test4_0055",
+      "test4_0056",
+      "test4_0057",
+      "test4_0058",
+      "test4_0059",
+      "test4_0066"
+    ]
+  },
+  "transitions": {
+    "collision -> collision": 18,
+    "collision -> safety_abort": 1,
+    "collision -> success": 23,
+    "collision -> timeout": 14,
+    "success -> collision": 6,
+    "success -> success": 33,
+    "success -> timeout": 2,
+    "timeout -> timeout": 1
+  }
+}

@@ -19,6 +19,21 @@ state: velocity, goal direction, distance, z, last 3 actions ──────�
 
 Read the [case study](docs/case-study.md) for the design reasoning, the results with their statistical tests, and where the system fails.
 
+## Reproduce the results on CPU
+
+[**Paired flight analysis and student policies**](docs/learning.md) · I re-scored 373 simulation records, trained six compact controllers and tested their sensitivity to older depth frames. The compact actors use **65,451 parameters** versus 521,283 for the teacher. Their seed-zero CPU inference p95 fell from 205 to 101–102 µs. Completion fell from 87/100 to 82–85/100 across the six students in the point-mass simulator.
+
+![Matched flight outcomes and additional depth delay in separate simulation experiments](docs/learning.png)
+
+~~~sh
+python -m pip install numpy
+python -m experiments.paired
+python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+python -m experiments.replay_student --limit 2 --strict
+~~~
+
+[Attempt records](results/replay/flights.jsonl) · [Per-world scores](results/replay/paired.json) · [Distillation](experiments/distill.py) · [Delay experiment](experiments/stale_depth.py)
+
 ## Demo
 
 SITL flight trajectories seen from above (darker obstacles are taller) and altitude along x; the dashed circle is the goal.
@@ -113,15 +128,17 @@ python -m diffdodge_ros.dashboard --live runs/sitl                            # 
 
 ## Results
 
-**Main result: sealed test set 4 (test4, 98 paired worlds, SITL).** Same policy and same fine-tuned DA2 in every arm; the only difference is the flight-time depth calibration (α = 0.05). The protocol was hashed before the 100 worlds were generated; the worlds, policy, depth model, calibration table and code were hashed before the run, and the set was run once.
+**Main result: sealed test set 4 (test4, 98 paired worlds, SITL).** Both RGB arms used the same policy and fine-tuned DA2, changing only the flight-time depth calibration (α = 0.05). The oracle supplied ground-truth depth to the same policy. The protocol was frozen before world generation. The first pass covered 100 worlds. The overload rule called for one repeat of 24 RGB pairs and 25 oracle runs.
 
-| System | Success | 95 % Wilson | Collisions | Timeouts |
-|---|---|---|---|---|
-| RGB, raw DA2 depth | 41/98 (41.8 %) | 32.6–51.7 % | 56 | 1 |
-| **RGB + depth calibration, α = 0.05** | **56/98 (57.1 %)** | 47.3–66.5 % | 24 | 17 |
-| Oracle (ground-truth depth, reference) | 59/98 (60.2 %) | 50.3–69.3 % | 33 | 6 |
+| System | Success | 95 % Wilson | Collisions | Timeouts | Safety aborts |
+|---|---|---|---|---|---|
+| RGB, raw DA2 depth | 41/98 (41.8 %) | 32.6–51.7 % | 56 | 1 | 0 |
+| **RGB + depth calibration, α = 0.05** | **56/98 (57.1 %)** | 47.3–66.5 % | 24 | 17 | 1 |
+| Oracle (ground-truth depth, reference) | 59/98 (60.2 %) | 50.3–69.3 % | 33 | 6 | 0 |
 
-Pre-registered primary test (one-sided exact McNemar, calibrated > raw): only the calibrated arm succeeds in 23 worlds, only the raw arm in 8, **p = 0.0053**. Difference +15.3 points (Newcombe 95 % CI +4.3 to +25.7). Keeping the overloaded runs that the protocol excludes gives p = 0.003. The gap between RGB and the oracle shrinks from 25 points on test3 to 3 points. Collisions caused by depth errors mostly disappear (frontal 16 → 4, ground 7 → 0, side 13 → 5); the cost is more timeouts (1 → 17), most of them hovering near the training altitude ceiling, a failure the oracle shows too. A second, independently written analyzer reproduces every number. Two pre-set goals are **not** met: the 70 % dev success originally required to open a new test set, and the 80 % target. Scorer: `scripts/v7/analyze_test4.py`; frame-to-command latency p95 has median 58 ms (RGB) and 21 ms (oracle), below the 66.7 ms control period.
+The pre-registered one-sided exact McNemar test had **23 calibrated-only wins and 8 raw-only wins**, p = 0.005337. The difference was +15.3 percentage points (paired Newcombe 95% interval +4.3 to +25.7). First passes alone gave p = 0.002962. Calibration reduced collisions from 56 to 24 while timeouts rose from 1 to 17. Fourteen original collisions became timeouts. Top contacts accounted for 15 of the 24 remaining collisions.
+
+The oracle and RGB exclusions differed. Across the 96 common worlds, raw RGB, calibrated RGB and the oracle completed 40, 56 and 57 respectively. The 70% development gate and the 80% target went unmet. [Original scorer](scripts/v7/analyze_test4.py) · [What changed on individual worlds](docs/learning.md)
 
 **Sealed test set 3 (test3, 60 worlds, SITL):**
 
@@ -179,10 +196,10 @@ On 80 new dev worlds (devH), the pre-registered criterion (TinyGrid + calibratio
 ## Limitations
 
 - **Simulation only.** Every flight is PX4 SITL in Gazebo. There is no real-drone flight and no real camera.
-- **Absolute success is modest.** Even with calibration, RGB succeeds in 57.1 % of test4 worlds and the oracle in 60.2 %: the policy, not depth, is now the bottleneck (collisions when climbing over obstacles, timeouts near the training ceiling). On test3 the RGB system succeeded in 41.7 % of worlds against 66.7 % for the oracle. The 95 % Wilson intervals of RGB (30–54 %) and follow-the-gap (23–46 %) overlap, and none of the three paired SITL comparisons is significant after Holm correction (smallest p = 0.66). The sealed set does not show that the BPTT policy beats follow-the-gap, PPO or the earlier version; only the gap to the oracle is clear.
+- **Absolute success is modest.** Even with calibration, RGB succeeds in 57.1 % of test4 worlds and the oracle in 60.2 %: both inputs still produce top contacts and timeouts. On test3 the RGB system succeeded in 41.7 % of worlds against 66.7 % for the oracle. The 95 % Wilson intervals of RGB (30–54 %) and follow-the-gap (23–46 %) overlap, and none of the three paired SITL comparisons is significant after Holm correction (smallest p = 0.66). The sealed set does not show that the BPTT policy beats follow-the-gap, PPO or the earlier version; only the gap to the oracle is clear.
 - **BPTT vs PPO rests on 3 seeds each.** The time-to-80 % comparison (2,115 s vs 2,863 s, p = 0.20) is a small-sample result.
 - **The post-test3 table is approximate.** It uses dev worlds, not a sealed set, and is given as ranges. The 0.1 m depth offset was not re-validated on a sealed set.
-- **Not reproducible from this repository alone.** The fine-tuned DA2 weights, trained checkpoints and world pools are not included. You can regenerate worlds and retrain, but the numbers above come from the author's data directory.
+- **Scope of reproduction.** Compact records and two new student models are public. Recreating the original flights requires external DA2 weights, the teacher checkpoint and SITL setup.
 - **Coverage is measured, not guaranteed.** Grid cells within one image, and consecutive frames, are correlated, so the split-conformal exchangeability assumption does not strictly hold; the 0.945 coverage is an empirical figure on held-out frames.
 - **Calibration trades collisions for timeouts** (1 → 17 on test4). A per-cell adaptive margin was tried offline and shrank the margin by at most about 8 % while lowering near-range coverage, so it was not flown.
-- **CI covers the unit tests only.** They run on CPU. SITL evaluation needs PX4, Gazebo, ROS 2 and a GPU, so it is not run in CI.
+- **CI runs CPU tests, checks the paired table and simulates two development worlds per student.** SITL evaluation needs PX4, Gazebo, ROS 2 and a GPU, so it is not run in CI.

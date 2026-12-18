@@ -1,6 +1,6 @@
 # Case study: avoiding obstacles at 3 m/s with one RGB camera
 
-This note explains why DiffDodge-RGB is built the way it is, what the measurements show, and what they do not show. Every number comes from the [README](../README.md) or from the analysis scripts in this repository. All flights are simulated (PX4 SITL + Gazebo).
+This note explains why DiffDodge-RGB is built the way it is, what the measurements show, and what they do not show. The original flights used PX4 SITL and Gazebo. [Follow-up study](learning.md) covers the test4 flight audit, compact policies and a separate point-mass simulation.
 
 ## The problem
 
@@ -53,7 +53,7 @@ Sealed test set, 60 worlds, PX4 SITL:
 | Fixed offset of 0.1 m | 57.5 % | 32 |
 | Conformal calibration, α = 0.05 | 65.0 % | 19 |
 
-The pre-registered comparison (conformal α = 0.1 better than the 0.1 m offset) was **not** met (p = 0.50). The choice α = 0.05 was made after seeing these worlds, so it needs confirmation on new ones, which is in progress.
+The pre-registered comparison (conformal α = 0.1 better than the 0.1 m offset) was **not** met (p = 0.50). I chose α = 0.05 after seeing devF. On devG it increased success from 37 to 51 in 80 worlds. The [test4 comparison](learning.md) then gave 41 versus 56 successes on 98 pairs.
 
 **Failures are not only about depth.** `python -m diffdodge.failure_modes` classifies each failed flight from its trajectory and the world geometry. On the 30 SITL worlds of the first test split (earlier policy versions), the most frequent class for every system, the oracle included, was clipping the top of an obstacle:
 
@@ -67,12 +67,9 @@ The pre-registered comparison (conformal α = 0.1 better than the 0.1 m offset) 
 ## What this does not claim
 
 - **No real flight.** Everything runs in simulation, including the camera images.
-- **The depth-calibration results come from development worlds**, and TinyGrid (a small depth network, 1.5–1.7 ms on GPU) has been evaluated offline only, not flown in SITL.
-- **Numbers come from the author's data directory.** Weights, checkpoints and world pools are not in this repository, so the SITL results cannot be reproduced from the repository alone. The unit tests (run on CPU in CI) and the analysis scripts can be run from the repository.
+- **TinyGrid in SITL.** On devH, calibrated TinyGrid completed 36/80 worlds and calibrated DA2 completed 44/80. The noninferiority criterion failed. Raw TinyGrid completed 43/80.
+- **Reproduction.** [Compact attempt data and seed-zero students](../results/replay/) support offline checks. Trained teacher weights and full flight logs remain external.
 
-## Possible next steps
+## Open questions
 
-1. Confirm conformal α = 0.05 on a fresh set of worlds and report the paired test.
-2. Test the memory hypothesis: give the policy a few past depth grids and check whether the "seen earlier" failures drop.
-3. Fly TinyGrid in SITL to see whether the offline coverage gain survives closed-loop control.
-4. Collect real RGB images to measure how far the simulated depth error is from reality.
+Can observation history reduce side impacts without increasing the age of the depth input? Can a lighter controller preserve completion rates on new worlds under real sensor timing? These questions need new experiments.

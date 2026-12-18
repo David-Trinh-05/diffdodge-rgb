@@ -15,7 +15,11 @@ jobs:
           python-version: "3.12"
       - name: Install CPU dependencies
         run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
           pip install numpy pillow opencv-python-headless transformers scipy matplotlib pytest
       - name: Unit tests
         run: python -m pytest -q diffdodge/tests
+      - name: Re-score recorded SITL trials and replay both student policies
+        run: |
+          python -m experiments.paired
+          python -m experiments.replay_student --limit 2 --strict
