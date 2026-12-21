@@ -1,6 +1,6 @@
 # Case study: avoiding obstacles at 3 m/s with one RGB camera
 
-This note explains why DiffDodge-RGB is built the way it is, what the measurements show, and what they do not show. The original flights used PX4 SITL and Gazebo. [Follow-up study](learning.md) covers the test4 flight audit, compact policies and a separate point-mass simulation.
+This note explains why DiffDodge-RGB is built the way it is, what the measurements show, and what they do not show. The original flights used PX4 SITL and Gazebo. A follow-up study (code in `experiments/`, records in `results/replay/`) covers the test4 flight audit, compact policies and a separate point-mass simulation.
 
 ## The problem
 
@@ -53,7 +53,7 @@ Sealed test set, 60 worlds, PX4 SITL:
 | Fixed offset of 0.1 m | 57.5 % | 32 |
 | Conformal calibration, α = 0.05 | 65.0 % | 19 |
 
-The pre-registered comparison (conformal α = 0.1 better than the 0.1 m offset) was **not** met (p = 0.50). I chose α = 0.05 after seeing devF. On devG it increased success from 37 to 51 in 80 worlds. The [test4 comparison](learning.md) then gave 41 versus 56 successes on 98 pairs.
+The pre-registered comparison (conformal α = 0.1 better than the 0.1 m offset) was **not** met (p = 0.50). I chose α = 0.05 after seeing devF. On devG it increased success from 37 to 51 in 80 worlds. The test4 comparison then gave 41 versus 56 successes on 98 pairs.
 
 **Failures are not only about depth.** `python -m diffdodge.failure_modes` classifies each failed flight from its trajectory and the world geometry. On the 30 SITL worlds of the first test split (earlier policy versions), the most frequent class for every system, the oracle included, was clipping the top of an obstacle:
 

@@ -31,9 +31,7 @@ Read the [case study](docs/case-study.md) for the design reasoning, the results 
 
 ## Reproduce the results on CPU
 
-[**Paired flight analysis and student policies**](docs/learning.md) · I re-scored 373 simulation records, trained six compact controllers and tested their sensitivity to older depth frames. The compact actors use **65,451 parameters** versus 521,283 for the teacher. Their seed-zero CPU inference p95 fell from 205 to 101–102 µs. Completion fell from 87/100 to 82–85/100 across the six students in the point-mass simulator.
-
-![Matched flight outcomes and additional depth delay in separate simulation experiments](docs/learning.png)
+**Paired flight analysis and student policies.** I re-scored 373 simulation records, trained six compact controllers and tested their sensitivity to older depth frames. The compact actors use **65,451 parameters** versus 521,283 for the teacher. Their seed-zero CPU inference p95 fell from 205 to 101–102 µs. Completion fell from 87/100 to 82–85/100 across the six students in the point-mass simulator.
 
 ~~~sh
 python -m pip install numpy
@@ -170,7 +168,7 @@ python -m diffdodge_ros.dashboard --live runs/sitl                            # 
 
 The pre-registered one-sided exact McNemar test had **23 calibrated-only wins and 8 raw-only wins**, p = 0.005337. The difference was +15.3 percentage points (paired Newcombe 95% interval +4.3 to +25.7). First passes alone gave p = 0.002962. Calibration reduced collisions from 56 to 24 while timeouts rose from 1 to 17. Fourteen original collisions became timeouts. Top contacts accounted for 15 of the 24 remaining collisions.
 
-The oracle and RGB exclusions differed. Across the 96 common worlds, raw RGB, calibrated RGB and the oracle completed 40, 56 and 57 respectively. The 70% development gate and the 80% target went unmet. [Original scorer](scripts/v7/analyze_test4.py) · [What changed on individual worlds](docs/learning.md)
+The oracle and RGB exclusions differed. Across the 96 common worlds, raw RGB, calibrated RGB and the oracle completed 40, 56 and 57 respectively. The 70% development gate and the 80% target went unmet. [Original scorer](scripts/v7/analyze_test4.py) · [Per-world scores](results/replay/paired.json)
 
 **Camera-mount fix (R19; dev set devI and sealed test set 5, 100 worlds each, SITL).** After test4, the policy's frames were rebuilt from 58 logged SITL flights at the true PX4 pose. This, together with the PX4 model offsets, showed that in Gazebo the camera sits 0.26 m above the pose the policy receives, while every training run assumed about 0.02 m. From higher up, box tops look lower than they are, so the policy flew too close over them. On 120 dev worlds, the simulator with the Gazebo camera reproduces SITL's overhead collisions exactly (21 vs 21, against 2 with the training camera). The policy was fine-tuned with the camera at (0.33, 0, 0.26) m and a 3.8 m training ceiling, and the RGB system now uses the α = 0.1 table. Tests: pre-registered, one-sided exact McNemar, Holm over the two hypotheses; devI first, then the sealed set.
 
