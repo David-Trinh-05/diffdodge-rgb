@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/David-Trinh-05/diffdodge-rgb/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Trinh-05/diffdodge-rgb/actions/workflows/ci.yml)
 
-Learning a high-speed (3 m/s) obstacle-avoidance policy for a quadrotor from **a single RGB camera**.
+Learning a high-speed obstacle-avoidance policy (speed command 3–5 m/s) for a quadrotor from **a single RGB camera**.
 
 RGB images go through **Depth Anything V2** (fine-tuned on Gazebo images) to produce a depth map, which is then corrected by a **per-depth-bin quantile calibration** (split-conformal style) because monocular depth places nearby obstacles too far away. A small CNN turns the depth into an acceleration command. The network is trained in two ways for comparison:
 
@@ -11,15 +11,9 @@ RGB images go through **Depth Anything V2** (fine-tuned on Gazebo images) to pro
 
 The policy is evaluated in closed loop with **PX4 SITL v1.15.4 + Gazebo Harmonic + ROS 2 Jazzy**.
 
+**Latest version:** a 1.68 M-parameter vision network replaces Depth Anything V2 and learns together with the policy inside the simulator. On sealed test set 7, RGB only, success rises from 56 % to 76 % ([results](#results)).
+
 For real cameras, the depth can also be **anchored per frame to sparse visual-inertial odometry (VIO) points** before the calibration. This was checked offline on public RealSense D435i images (VOID) and in closed loop in SITL.
-
-```
-RGB 320×240 ─► DA2 (518×700, fp16) ─► d' = d / q(d) ─► 12×16 depth grid ─┐
-                                                                          ├─► Actor CNN ─► a_cmd (15 Hz) ─► PX4 offboard
-state: velocity, goal direction, distance, z, last 3 actions ─────────────┘
-```
-
-Read the [case study](docs/case-study.md) for the design reasoning, the results with their statistical tests, and where the system fails.
 
 ```
 RGB 320×240 ─► DA2 (518×700, fp16) ─► d' = d / q(d) ─► 12×16 depth grid ─┐
@@ -71,6 +65,7 @@ Original videos: [`demo/demo_devF_800325.mp4`](demo/demo_devF_800325.mp4), [`dem
 | `scripts/` | Evaluation runs, test-protocol locking, paired analysis (McNemar), experiment pipelines, `make_demo_video.py` (renders the demo videos from logged SITL traces) |
 | `scripts/r19/` | Camera-mount diagnosis (sim vs SITL image parity), policy fine-tuning variants, devI / test5 runs, locking and paired analysis |
 | `scripts/r20/` | VIO-anchored RGB arm for SITL (anchoring module, ROS 2 node, evaluator, margin fitting), test6 locking and analysis |
+| `scripts/r21/` | RGB renderer matched to Gazebo, RGB-in-the-loop evaluation and training, speed policy, end-to-end network, corrected dynamics, devI / test7 runs, locking and analysis |
 | `scripts/real/` | Real-camera depth checks: RealSense D435 tools and the evaluation on public D435i data (VOID), with and without VIO anchoring |
 | `demo/` | SITL flight demos |
 
@@ -182,6 +177,27 @@ The oracle and RGB exclusions differed. Across the 96 common worlds, raw RGB, ca
 - **Ground-truth depth:** the fix is clear. On test5, collisions drop from 20 to 4 and no overhead collision is left.
 - **RGB:** the new system is not significantly better. Over both sets it collides head-on more often (13 vs 3), which suggests the α = 0.1 margin is too narrow for DA2's real errors.
 
+**RGB only, the altitude blind spot and end-to-end learning (R21; sealed test set 7, 200 worlds, SITL).** After the camera fix, the RGB system still lagged behind ground-truth depth. Replaying the camera at 398 poses that PX4 had flown shows why: the policy now climbs higher, but the depth network was never trained on a picture taken above 3.23 m. The share of near cells placed more than 1.5 times too far grows from 1.7 % below 2 m to 24.5 % above 3.4 m, and 18 of 27 collisions happened just above 3 m.
+
+Two changes were made in the same differentiable simulator, which now renders the RGB picture as Gazebo does (mean grey-level difference 0.3 of 255 at those poses):
+- **Speed policy:** the policy receives a speed command and flies at 5 m/s; depth network and margin stay as they were.
+- **End-to-end:** a 1.68 M-parameter vision network and the policy learn together. The gradient of the flight loss goes through the dynamics to the policy and to the depth grid, and from there into the network. It does not pass through the renderer.
+
+The simulator was then corrected: replaying logged PX4 commands showed that it lacked the lift gained when tilting, and the rotors, which touch obstacles before the scored sphere does. Both systems were trained further in the corrected version, and a rule written in advance (440 development worlds) chose which version flies: the further-trained one for the speed policy, the earlier one for the end-to-end pair.
+
+| System (RGB only) | Success | 95 % Wilson | Collisions | Timeouts | Straight-line speed | Latency p95 |
+|---|---|---|---|---|---|---|
+| Previous system | 113/200 (56.5 %) | 49.6–63.2 % | 48 | 25 | 1.8 m/s | 42 ms |
+| Speed policy + DA2 | 143/200 (71.5 %) | 64.9–77.3 % | 31 | 19 | 2.3 m/s | 42 ms |
+| **End-to-end** | 151/200 (75.5 %) | 69.1–80.9 % | 38 | 11 | 2.3 m/s | 17 ms |
+
+- **Both pre-registered hypotheses pass** (one-sided exact McNemar, Holm at 0.05). Speed policy against the previous system: 143 vs 115, +14.0 (+6.4 to +21.4) points, p = 0.0002. End-to-end: 151 vs 113, +19.0 (+11.0 to +26.6) points, p < 0.0001. The previous system has two counts because each test replaces only the worlds overloaded in its own pair.
+- **Protocol:** rules, code and weights were hashed before the worlds were generated. 7 worlds were flown again under the overload rule; 0 and 0 pairs were dropped. First passes alone give +15.5 (+7.7 to +23.0) and +20.0 (+12.1 to +27.5).
+- **Between the two new systems:** +3.5 (−3.6 to +10.5) points in favour of end-to-end (descriptive).
+- **Controls of the end-to-end learning.** In the corrected simulator (340 development worlds, two seeds), the same start gives 255 successes without further training, 265 and 250 when only the policy learns with true depth, 276 and 271 when only the policy learns with RGB, and 281 and 280 when both learn. End-to-end against no further training: +7.5 points, +4.1 to +10.9. Of the single steps, the clear one is learning with the RGB picture instead of true depth. Cutting the flight gradient out of the vision network changes the result by +0.1 points (−2.4 to +2.7), so no benefit of that gradient was measured.
+
+Scripts: `scripts/r21/`.
+
 **VIO scale anchoring (R20): real RealSense D435i images (VOID).** On public D435i sequences, the fine-tuned DA2 does not transfer because its scale error changes from scene to scene. Without anchoring, the margins fitted in Gazebo leave 40 % of near cells shrunk to less than half their true depth. The anchoring configuration was chosen on 21 sequences with a rule written in advance, then frozen by hash before the test data were downloaded. It was run once on 35 unseen sequences (1,050 frames, including VOID's 8 official test sequences). The table covers cells with true depth below 4 m under the assumed VIO noise "mod", with 95 % bootstrap CIs over sequences:
 
 | Depth | Margin | Coverage (d' ≤ d) | Over-shrink (d' < d/2) | AbsRel before margin |
@@ -267,7 +283,7 @@ On 80 new dev worlds (devH), the pre-registered criterion (TinyGrid + calibratio
 ## Limitations
 
 - **No real flight.** Every flight is PX4 SITL in Gazebo. The only real-camera evidence is offline, on public RealSense D435i sequences (VOID). There, the depths of the VIO points are D435i depth plus simulated noise, not the output of a real VIO.
-- **Absolute success is modest.** The best sealed RGB result is 66 % (test5), and VIO anchoring adds a non-significant +2 points on test6. With ground-truth depth the same policy reaches 82 % after the camera fix, so RGB depth is again the main gap. Before the fix, on test4, calibrated RGB succeeded in 57.1 % of worlds and the oracle in 60.2 %; both inputs still produced top contacts and timeouts. On test3 the RGB system succeeded in 41.7 % of worlds against 66.7 % for the oracle. The 95 % Wilson intervals of RGB (30–54 %) and follow-the-gap (23–46 %) overlap, and none of the three paired SITL comparisons is significant after Holm correction (smallest p = 0.66). The sealed set does not show that the BPTT policy beats follow-the-gap, PPO or the earlier version; only the gap to the oracle is clear.
+- **Absolute success is limited.** The best sealed RGB result is 75.5 % (test7, end-to-end). The end-to-end network has only seen flat-coloured simulated pictures, so it cannot be used on a real camera yet. With ground-truth depth the policy of the previous system reaches 82 % on test5. Before the fix, on test4, calibrated RGB succeeded in 57.1 % of worlds and the oracle in 60.2 %; both inputs still produced top contacts and timeouts. On test3 the RGB system succeeded in 41.7 % of worlds against 66.7 % for the oracle. The 95 % Wilson intervals of RGB (30–54 %) and follow-the-gap (23–46 %) overlap, and none of the three paired SITL comparisons is significant after Holm correction (smallest p = 0.66). The sealed set does not show that the BPTT policy beats follow-the-gap, PPO or the earlier version; only the gap to the oracle is clear.
 - **BPTT vs PPO rests on 3 seeds each.** The time-to-80 % comparison (2,115 s vs 2,863 s, p = 0.20) is a small-sample result.
 - **The post-test3 table is approximate.** It uses dev worlds, not a sealed set, and is given as ranges. The 0.1 m depth offset was not re-validated on a sealed set.
 - **Scope of reproduction.** Compact records and two new student models are public. Recreating the original flights requires external DA2 weights, the teacher checkpoint and SITL setup.
